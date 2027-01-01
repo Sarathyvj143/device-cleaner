@@ -1,7 +1,7 @@
 {
   "name": "device-cleaner",
   "description": "Find what is using space on a Windows, macOS or Linux computer or a USB-connected phone, and clear only what is safe, with approval",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "author": { "name": "Sarathyvj143" },
   "homepage": "https://github.com/Sarathyvj143/device-cleaner",
   "repository": "https://github.com/Sarathyvj143/device-cleaner",

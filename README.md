@@ -9,13 +9,13 @@ A Claude Code plugin that finds what is using space on your computer or USB-conn
 /plugin install device-cleaner@cleaner-plugin
 ```
 
-Then run `/device-cleaner:setup`.
+Then run `/device-cleaner:setup`. It asks whether you want to clean this computer or a phone, and checks only what that needs. For a computer you can skip it and go straight to `/device-cleaner:scan`.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `/device-cleaner:setup` | Checks your system and offers to install anything missing |
+| `/device-cleaner:setup` | Asks computer or phone, then offers to install only what is missing for it |
 | `/device-cleaner:scan` | Reports disks, users, apps, large folders and what is safe to clear. Deletes nothing |
 | `/device-cleaner:clean` | Clears the groups you approve and reports the space freed |
 | `/device-cleaner:phone` | Checks an Android phone or iPhone over USB |

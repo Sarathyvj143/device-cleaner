@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.2
+
+- Setup asks "computer or phone?" first and checks only what that choice needs
+
 ## 0.1.1
 
 - Windows scans use a fast read-only script with a time limit
