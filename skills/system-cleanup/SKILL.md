@@ -16,6 +16,8 @@ Show disks, users and profile sizes, the largest apps and folders, then three gr
 - **Ask**: Downloads, old installers, unused apps, container data, downloaded AI models
 - **Never**: system files, documents, photos, credentials, app settings, other users' data
 
+Personal folders (Pictures, Music, Videos, Documents, Desktop) are always **Never**, however large. You may show their sizes and mention possible duplicates under a separate heading, **For you to review yourself**, but never offer to clear them.
+
 Say what each item costs to clear, such as a slower first launch. List what could not be measured. If unsure, use **Ask**.
 
 ## Clean

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.3
+
+- Personal folders are never offered for clearing
+
 ## 0.1.2
 
 - Setup asks "computer or phone?" first and checks only what that choice needs
