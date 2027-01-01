@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.8
+
+- Windows scans check developer files one by one and say which can be removed and which are still needed: build folders, Node.js versions, Playwright browsers, Visual Studio setup files, unfinished extensions, crash reports and Rust
+- Approved items are removed by a new script that checks again first. It refuses build folders that could not be reinstalled, are in use or are kept in git
+- The cleaning steps now check for apps that keep running after their window is closed
+
 ## 0.1.7
 
 - Scans find which built-in cleanup commands your system supports, and the report suggests which are worth running

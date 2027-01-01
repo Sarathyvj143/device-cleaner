@@ -27,11 +27,13 @@ Always include these three parts, in full, without waiting to be asked:
 - **Windows Update** (or the system's own updates): one row for every line the scanner returned, including the ones that are empty. Say plainly "already empty, nothing to clear" when that is so. WinSxS size alone does not mean it can be cleared: offer the optional check from the Windows guide, and do not run it during the scan.
 - **Cleanup commands for this system:** one row for each command the scanner listed as supported. Columns: command, what it clears, what it could free, what it costs, and who runs it. Take sizes from the scan, and write "not known" when there is none. Then suggest which ones are worth running here and why. Commands that save little or cost a feature, such as hibernation, are the user's choice: say so.
 
+On Windows, also show the scan's **developer files** list: what can be removed, what must stay and the reason the script gave. REMOVABLE items belong in **Ask**, because each needs its own yes. KEEP items are never offered.
+
 Say what each item costs to clear, such as a slower first launch. Cover app data, Windows or system update files, crash dumps and leftovers of removed apps every time, even when there is nothing to clear. List what could not be measured. If unsure, use **Ask**.
 
 ## Clean
 1. Get a clear yes for each group. Approval covers only the items and sizes you showed.
-2. Ask the user to close any app whose cache will be cleared. Never close it for them.
+2. Ask the user to close any app whose cache will be cleared. Never close it for them. Browsers and chat apps such as Chrome and WhatsApp often keep running after their window closes: check the process list, and if they still run, ask the user to choose Exit or Quit from the icon near the clock.
 3. Record free space.
 4. Use the system's own cleanup command when the scan listed one, through the command script below. If the reference gives an app's own command, such as npm, use that. For everything else use the safety script. Run both scripts first without the execute option, then with it.
 
@@ -55,11 +57,21 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/system-commands.sh" run <name> [--execute]
 - If the script says administrator rights are needed, give the user the command it prints. Do not try to get those rights yourself.
 - If the user asks about a command that is not in the list, ask `device-cleaner:safety-researcher` what it does, which systems support it and what it costs, then explain it. Do not run it: the user can.
 
+**Developer files and crash reports (Windows).** Build folders, old Node.js versions, Playwright browsers, Visual Studio setup files, unfinished extensions and crash reports go through this script. It checks each item again and refuses any that fails:
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File "${CLAUDE_PLUGIN_ROOT}/scripts/dev-clear.ps1" -Mode Remove -Path '<item>' [-Execute]
+```
+- One yes may cover a list of items you showed by name. Say how each comes back, such as `npm ci`, and that Playwright browsers do not come back by themselves.
+- Large build folders can take minutes. Run them in the background, one after another.
+
 Always put the path in single quotes, so `$` and backticks in a name are not run as commands. For a single quote inside a name, write `''` in PowerShell or `'\''` in bash.
 
 5. Downloads items and leftovers of removed apps: list them one by one. Use mode `Hold` (`hold` on macOS and Linux) to move approved items to `device-cleaner-trash` in the home folder. Space is freed only when the user later approves clearing that folder, with the hours option set to 0.
-6. Unused apps: tell the user how to uninstall them in the OS settings. Do not delete app folders.
-7. Measure free space again. Report the real difference, what was skipped and why.
+6. Unused apps: tell the user how to uninstall them in the OS settings. Do not delete app folders. For a command-line tool with no entry there, such as one installed with npm:
+   - Show what it stores, whether it is running or starts at sign-in, and which other tools use it. Mention saved chats, notes and logins.
+   - After a yes, give the user the tool's own uninstall command. Its settings folder can hold personal notes, so say what would be lost before the user deletes it.
+   - Remind the user to cancel API keys they gave it.
+7. Measure free space again. Report the real difference, what was skipped and why. If it differs clearly from the items cleared, find out why before reporting. Windows removes old restore points when many files change, and other programs write or delete files too.
 
 ## Rules
 - Never use `rm`, `Remove-Item`, `del` or similar directly. If the script refuses a path, leave it alone and do not look for a way around it.

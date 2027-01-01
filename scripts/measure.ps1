@@ -244,6 +244,9 @@ $builds = @([DeviceCleanerMeasure]::Builds.GetEnumerator() | Sort-Object { $_.Va
 '{0} folders, {1:N2} GB. Build tools can recreate them, but the project needs them to run. Ask for each project.' -f $builds.Count, (($builds | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum / 1GB)
 $builds | Where-Object { $_.Value.Size -ge 50MB } | Select-Object -First 20 | ForEach-Object { "$(Size $_.Value)  $($_.Key)" }
 
+"`n## Developer files and crash reports, checked one by one"
+try { & (Join-Path $PSScriptRoot 'dev-clear.ps1') -Mode List } catch { "could not be checked: $($_.Exception.Message)" }
+
 "`n## App data by app (100 MB or more, all users and ProgramData)"
 $data = @([DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Key -match '^[A-Z]:\\(Users\\[^\\]+\\AppData\\(Local|LocalLow|Roaming)|ProgramData)\\[^\\]+$' })
 $packages = @([DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Key -match '^[A-Z]:\\Users\\[^\\]+\\(AppData\\Local\\Packages\\[^\\]+|\.[^\\]+)$' })
