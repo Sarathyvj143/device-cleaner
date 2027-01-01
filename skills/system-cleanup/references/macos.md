@@ -19,5 +19,9 @@ Some folders need Full Disk Access to measure. Report them as not measured; do n
 - Docker: show `docker system df`. Never prune volumes
 - Trash and local Time Machine snapshots: the user handles these
 
+- Apps built on Chromium: `Cache`, `Code Cache` and `GPUCache` in `~/Library/Application Support/<app>`. The script refuses these, so report the size and point to the app's own option
+- Possible leftovers of removed apps in `~/Library/Application Support`: compare with `/Applications` and ask. The user removes them in Finder
+- macOS updates: installers named `Install macOS*.app` in `/Applications`
+
 ## Never
 `/System`, `/Library`, `/usr`, `/private/var/db`, `~/Library/Application Support`, `~/Library/Containers`, `~/Library/Keychains`, `~/Library/Mail`, `~/Library/Caches/pypoetry/virtualenvs`, photo libraries, `.ssh`, `.aws`, `.claude`

@@ -15,12 +15,12 @@ Start with the check that the parts add up: used space, a row for each top-level
 
 Show disks, users and profile sizes, the largest apps and folders, then three groups with sizes:
 - **Safe**: temporary files and caches that are rebuilt automatically
-- **Ask**: Downloads, old installers, unused apps, container data, downloaded AI models
+- **Ask**: Downloads, old installers, unused apps, leftovers of removed apps, Windows Update files, container data, downloaded AI models
 - **Never**: system files, documents, photos, credentials, app settings, other users' data
 
 Personal folders (Pictures, Music, Videos, Documents, Desktop) are always **Never**, however large. You may show their sizes and mention possible duplicates under a separate heading, **For you to review yourself**, but never offer to clear them.
 
-Say what each item costs to clear, such as a slower first launch. List what could not be measured. If unsure, use **Ask**.
+Say what each item costs to clear, such as a slower first launch. Cover app data, Windows or system update files, crash dumps and leftovers of removed apps every time, even when there is nothing to clear. List what could not be measured. If unsure, use **Ask**.
 
 ## Clean
 1. Get a clear yes for each group. Approval covers only the items and sizes you showed.
@@ -38,7 +38,7 @@ bash "${CLAUDE_PLUGIN_ROOT}/scripts/safe-clear.sh" cache '<folder>' [--older-tha
 ```
 Always put the path in single quotes, so `$` and backticks in a name are not run as commands. For a single quote inside a name, write `''` in PowerShell or `'\''` in bash.
 
-5. Downloads items: list them one by one. Use mode `Hold` (`hold` on macOS and Linux) to move approved items to `device-cleaner-trash` in the home folder. Space is freed only when the user later approves clearing that folder, with the hours option set to 0.
+5. Downloads items and leftovers of removed apps: list them one by one. Use mode `Hold` (`hold` on macOS and Linux) to move approved items to `device-cleaner-trash` in the home folder. Space is freed only when the user later approves clearing that folder, with the hours option set to 0.
 6. Unused apps: tell the user how to uninstall them in the OS settings. Do not delete app folders.
 7. Measure free space again. Report the real difference, what was skipped and why.
 

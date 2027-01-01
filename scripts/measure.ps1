@@ -13,16 +13,21 @@ using System;
 using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Microsoft.Win32.SafeHandles;
-public class DeviceCleanerNode { public long Size; public bool Partial; }
+public class DeviceCleanerNode { public long Size; public bool Partial; public long Newest; }
 public static class DeviceCleanerMeasure {
     public static ConcurrentDictionary<string, DeviceCleanerNode> Dirs = new ConcurrentDictionary<string, DeviceCleanerNode>(StringComparer.OrdinalIgnoreCase);
     public static ConcurrentDictionary<string, long> Files = new ConcurrentDictionary<string, long>(StringComparer.OrdinalIgnoreCase);
     public static ConcurrentDictionary<string, long> RootFiles = new ConcurrentDictionary<string, long>(StringComparer.OrdinalIgnoreCase);
     public static ConcurrentQueue<string> Denied = new ConcurrentQueue<string>();
+    public static ConcurrentDictionary<string, DeviceCleanerNode> Caches = new ConcurrentDictionary<string, DeviceCleanerNode>(StringComparer.OrdinalIgnoreCase);
     public static bool TimedOut;
+    // Cache-like names, looked for only in places where apps keep their data.
+    static Regex cacheName = new Regex(@"^(?!(LocalCache|npm-cache|\.cache)$)(.*cache.*|Crashpad|CrashDumps|WER|logs?|te?mp|TempState)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static Regex appArea = new Regex(@"^[A-Z]:\\(ProgramData\\|Users\\[^\\]+\\(AppData\\|\.)|Windows\\ServiceProfiles\\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static HashSet<long>[] seen;
     static DateTime end;
 
@@ -52,8 +57,10 @@ public static class DeviceCleanerMeasure {
     }
     static bool First(long id) { var set = seen[(int)(id & 63)]; lock (set) return set.Add(id); }
 
-    public static DeviceCleanerNode Walk(string path, int depth) {
-        long size = 0; int partial = 0;
+    public static DeviceCleanerNode Walk(string path, int depth) { return Walk(path, depth, false); }
+    static DeviceCleanerNode Walk(string path, int depth, bool inCache) {
+        long size = 0; int partial = 0; long newest = 0; object gate = new object();
+        bool isCache = !inCache && cacheName.IsMatch(path.Substring(path.LastIndexOf('\\') + 1)) && appArea.IsMatch(path);
         var subs = new List<string>();
         string dir = path.EndsWith("\\") ? path : path + "\\";
         if (DateTime.UtcNow > end) { partial = 1; TimedOut = true; }
@@ -75,6 +82,7 @@ public static class DeviceCleanerMeasure {
                             else if (First(Marshal.ReadInt64(p, 96))) {
                                 long bytes = Marshal.ReadInt64(p, 48);                 // space used on disk
                                 size += bytes;
+                                newest = Math.Max(newest, Marshal.ReadInt64(p, 24));
                                 if (bytes >= 100L * 1024 * 1024) Files[dir + name] = bytes;
                                 if (depth == 0) RootFiles[dir + name] = bytes;
                             }
@@ -88,14 +96,14 @@ public static class DeviceCleanerMeasure {
             }
         }
         Action<string> visit = s => {
-            var n = Walk(s, depth + 1);
-            Interlocked.Add(ref size, n.Size);
-            if (n.Partial) Interlocked.Exchange(ref partial, 1);
+            var n = Walk(s, depth + 1, inCache || isCache);
+            lock (gate) { size += n.Size; newest = Math.Max(newest, n.Newest); if (n.Partial) partial = 1; }
         };
         if (depth < 4) Parallel.ForEach(subs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, visit);
         else foreach (var s in subs) visit(s);
-        var node = new DeviceCleanerNode { Size = size, Partial = partial == 1 };
+        var node = new DeviceCleanerNode { Size = size, Partial = partial == 1, Newest = newest };
         if (depth <= 5) Dirs[path] = node;
+        if (isCache) Caches[path] = node;
         return node;
     }
 }
@@ -130,17 +138,6 @@ $os = Get-CimInstance Win32_OperatingSystem
 $disks = @(Get-CimInstance Win32_LogicalDisk -Filter 'DriveType=3')
 foreach ($d in $disks) { '{0} size {1:N1} GB, free {2:N1} GB' -f $d.DeviceID, ($d.Size / 1GB), ($d.FreeSpace / 1GB) }
 
-"`n## Known cache folders (this user)"
-[DeviceCleanerMeasure]::Begin(15)
-$l = $env:LOCALAPPDATA
-$caches = @("$l\Temp", "$l\CrashDumps", "$l\Microsoft\Windows\WER", "$l\D3DSCache", "$l\npm-cache\_cacache", "$l\pip\Cache", "$l\Yarn\Cache", "$l\NuGet\v3-cache")
-foreach ($b in 'Google\Chrome', 'Microsoft\Edge', 'BraveSoftware\Brave-Browser') {
-    foreach ($c in 'Cache', 'Code Cache', 'GPUCache') { $caches += @(Get-Item "$l\$b\User Data\*\$c" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName }) }
-}
-$caches += @(Get-Item "$l\Mozilla\Firefox\Profiles\*\cache2" -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
-foreach ($c in $caches) { if (Test-Path -LiteralPath $c) { $n = Walk $c 5; if ($n.Partial -or $n.Size -ge 10MB) { "$(Size $n)  $c" } } }
-"(folders under 10 MB are not shown)"
-
 foreach ($d in $disks) {
     $letter = $d.DeviceID
     [DeviceCleanerMeasure]::Begin($Seconds)
@@ -169,11 +166,48 @@ $users = Split-Path ([Environment]::GetFolderPath('UserProfile'))
 [DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { (Split-Path $_.Key) -eq $users -and ($_.Value.Partial -or $_.Value.Size -ge 10MB) } | Sort-Object { $_.Value.Size } -Descending | ForEach-Object { "$(Size $_.Value)  $($_.Key)" }
 Largest
 
+function Show($path) { $n = $null; if ([DeviceCleanerMeasure]::Dirs.TryGetValue($path, [ref]$n)) { "$(Size $n)  $path" } }
+"`n## Windows update and system cleanup areas"
+$w = $env:SystemRoot
+foreach ($p in "$w\SoftwareDistribution\Download", "$w\WinSxS", "$w\Temp", "$w\Logs", "$w\LiveKernelReports", "$w\Minidump", "$w\Installer",
+    "$env:SystemDrive\Windows.old", "$env:SystemDrive\`$WINDOWS.~BT", "$env:SystemDrive\`$Recycle.Bin", "$env:SystemDrive\System Volume Information") { Show $p }
+$dump = Get-Item -LiteralPath "$w\MEMORY.DMP" -ErrorAction SilentlyContinue
+if ($dump) { '{0:N2} GB  {1}' -f ($dump.Length / 1GB), $dump.FullName }
+
+"`n## App data by app (100 MB or more, all users and ProgramData)"
+$data = @([DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Key -match '^[A-Z]:\\(Users\\[^\\]+\\AppData\\(Local|LocalLow|Roaming)|ProgramData)\\[^\\]+$' })
+$packages = @([DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Key -match '^[A-Z]:\\Users\\[^\\]+\\(AppData\\Local\\Packages\\[^\\]+|\.[^\\]+)$' })
+$data + $packages | Where-Object { $_.Value.Size -ge 100MB } | Sort-Object { $_.Value.Size } -Descending | Select-Object -First 40 | ForEach-Object { "$(Size $_.Value)  $($_.Key)" }
+
+"`n## Cache, temp and log folders inside apps (20 MB or more)"
+$found = @([DeviceCleanerMeasure]::Caches.GetEnumerator() | Where-Object { $_.Value.Size -ge 20MB } | Sort-Object { $_.Value.Size } -Descending)
+. (Join-Path $PSScriptRoot 'cache-rules.ps1')
+$safe = @($found | Where-Object { Test-KnownCache $_.Key }); $ask = @($found | Where-Object { -not (Test-KnownCache $_.Key) })
+function Total($list) { ($list | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum / 1GB }
+'SAFE, the cleaner accepts these: {0} folders, {1:N2} GB' -f $safe.Count, (Total $safe)
+$safe | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }
+'CHECK FIRST, a cache-like name does not prove these are safe: {0} folders, {1:N2} GB' -f $ask.Count, (Total $ask)
+$ask | Select-Object -First 50 | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }
+
 "`n## Installed apps with a recorded size"
 $keys = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'
 # Read only the two values needed, because other values can be damaged.
 $apps = @(Get-ChildItem $keys -ErrorAction SilentlyContinue | ForEach-Object {
-    try { [pscustomobject]@{ DisplayName = [string]$_.GetValue('DisplayName'); EstimatedSize = [long]$_.GetValue('EstimatedSize', 0) } } catch { }
+    try { [pscustomobject]@{ DisplayName = [string]$_.GetValue('DisplayName'); Publisher = [string]$_.GetValue('Publisher'); EstimatedSize = [long]$_.GetValue('EstimatedSize', 0) } } catch { }
 } | Where-Object { $_.DisplayName } | Sort-Object DisplayName -Unique)
 "$($apps.Count) apps listed. Microsoft Store apps are not included. Largest:"
 $apps | Where-Object { $_.EstimatedSize } | Sort-Object EstimatedSize -Descending | Select-Object -First 15 | ForEach-Object { '{0:N2} GB  {1}' -f ($_.EstimatedSize / 1MB), $_.DisplayName }
+
+"`n## Possible leftovers of removed apps (30 MB or more, no file changed for 180 days, no matching installed app)"
+$known = @($apps | ForEach-Object { $_.DisplayName; $_.Publisher })
+$known += @(Get-ChildItem $env:ProgramFiles, ${env:ProgramFiles(x86)}, "$env:LOCALAPPDATA\Programs" -Directory -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$known += @(Get-AppxPackage -ErrorAction SilentlyContinue | ForEach-Object { $_.Name })
+$known = ($known | Where-Object { $_ } | ForEach-Object { ($_ -replace '[^A-Za-z0-9]', '').ToLower() }) -join '|'
+$system = '^(Microsoft|Packages|Package Cache|Programs|Temp|Windows.*|Application Data|Comms|ConnectedDevicesPlatform|Publishers|VirtualStore|regid.*|ssh|USOShared|USOPrivate|SoftwareDistribution)$'
+foreach ($e in ($data | Sort-Object { $_.Value.Size } -Descending)) {
+    $name = Split-Path $e.Key -Leaf
+    $plain = ($name -replace '[^A-Za-z0-9]', '').ToLower()
+    if ($e.Value.Size -lt 30MB -or $e.Value.Partial -or $name -match $system -or $plain.Length -lt 3 -or $known.Contains($plain)) { continue }
+    $newest = [DateTime]::FromFileTime($e.Value.Newest)
+    if ($newest -lt (Get-Date).AddDays(-180)) { "$(Size $e.Value)  $($e.Key)  (last change $($newest.ToString('yyyy-MM-dd')))" }
+}

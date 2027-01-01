@@ -1,9 +1,10 @@
 <#
-Clears known cache folders, or moves one Downloads item to a holding folder.
+Clears known cache folders, or moves one item to a holding folder.
 Every other path is refused. Nothing changes unless -Execute is given.
 
   -Mode Cache  delete files inside an allowed cache folder (the folder itself stays)
-  -Mode Hold   move one item from Downloads to ~/device-cleaner-trash (reversible)
+  -Mode Hold   move one item to ~/device-cleaner-trash (reversible). Allowed: an item in
+               Downloads, or an app data folder in which nothing changed for 180 days
 
 Exit codes: 0 done, 1 finished but some items could not be removed, 2 refused
 #>
@@ -37,7 +38,14 @@ while ($item) {
 
 if ($Mode -eq 'Hold') {
     $downloads = "$userHome\Downloads\"
-    if (-not $full.StartsWith($downloads, [StringComparison]::OrdinalIgnoreCase)) { Deny 'only items inside your Downloads folder can be moved' }
+    if (-not $full.StartsWith($downloads, [StringComparison]::OrdinalIgnoreCase)) {
+        $parents = $local, [Environment]::GetFolderPath('ApplicationData').TrimEnd('\'), "$userHome\AppData\LocalLow"
+        if ($parents -notcontains (Split-Path $full)) { Deny 'only Downloads items and unused app data folders can be moved' }
+        if ((Split-Path $full -Leaf) -match '^(Microsoft|Packages|Package Cache|Programs|Temp|Windows.*|Comms|ConnectedDevicesPlatform|Publishers|VirtualStore)$') { Deny 'this folder belongs to Windows' }
+        $limit = (Get-Date).AddDays(-180)
+        try { $entries = @(Get-ChildItem -LiteralPath $full -Recurse -Force -File -ErrorAction Stop) } catch { Deny 'could not check every file in this folder' }
+        if ($entries | Where-Object { $_.LastWriteTime -gt $limit } | Select-Object -First 1) { Deny 'this app data was changed in the last 180 days' }
+    }
     if (-not $Execute) { Write-Output "PREVIEW: would move $full to $hold"; exit 0 }
     $target = Join-Path $hold (Get-Date -Format 'yyyyMMdd-HHmmss-fff')
     New-Item -ItemType Directory -Path $target -Force | Out-Null
@@ -46,21 +54,9 @@ if ($Mode -eq 'Hold') {
     exit 0
 }
 
-$allowed = @(
-    $hold
-    "$local\Temp"
-    "$local\CrashDumps"
-    "$local\D3DSCache"
-    "$local\Microsoft\Windows\WER"
-    "$local\npm-cache\_cacache"
-    "$local\pip\Cache"
-    "$local\Yarn\Cache"
-    "$local\NuGet\v3-cache"
-) | ForEach-Object { [regex]::Escape($_) }
-$l = [regex]::Escape($local)
-$allowed += "$l\\(Google\\Chrome|Microsoft\\Edge|BraveSoftware\\Brave-Browser)\\User Data\\[^\\]+\\(Cache|Code Cache|GPUCache)"
-$allowed += "$l\\Mozilla\\Firefox\\Profiles\\[^\\]+\\cache2"
-if ($full -notmatch ('^(' + ($allowed -join '|') + ')(\\|$)')) { Deny "not a known cache folder: $full" }
+. (Join-Path $PSScriptRoot 'cache-rules.ps1')
+$isHold = "$full\".StartsWith("$hold\", [StringComparison]::OrdinalIgnoreCase)
+if (-not $isHold -and -not (Test-KnownCache $full)) { Deny "not a known cache folder: $full" }
 if (-not (Test-Path -LiteralPath $full -PathType Container)) { Deny 'Cache mode needs a folder' }
 
 # Claude Code keeps live session files here.

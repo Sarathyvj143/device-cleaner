@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.5
+
+- Windows scans look inside app data: caches in every app, Windows Update files, crash dumps and possible leftovers of removed apps
+- The cleaner accepts caches of apps built on Chromium, such as VS Code, after checking the folder layout
+- Old app data can be moved to the holding folder if nothing in it changed for 180 days
+
 ## 0.1.4
 
 - Windows scans measure the whole disk and check that the parts add up to the used space

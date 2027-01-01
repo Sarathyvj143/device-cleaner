@@ -23,7 +23,8 @@ Then run `/device-cleaner:setup`. It asks whether you want to clean this compute
 ## Safety
 
 - On computers, cleanup goes through a small script that accepts only known cache folders and refuses every other path. It previews by default and never follows links.
-- Files in Downloads are moved to `device-cleaner-trash` in your home folder, so you can get them back.
+- The scan and the cleaner use the same rules on Windows, so a folder is marked safe only if the cleaner would accept it.
+- Files in Downloads, and leftovers of removed apps, are moved to `device-cleaner-trash` in your home folder, so you can get them back.
 - A few tools, such as npm and Homebrew, are cleared with their own cleanup commands.
 - Claude is instructed to use the script, but the script cannot stop Claude from running other commands. Keep Claude Code's permission prompts on, and read each command before you approve it.
 - Phone files do not go through the script. They are copied to your computer before deletion.

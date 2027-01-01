@@ -16,6 +16,9 @@
 - System logs: show `journalctl --disk-usage`. The user can run `sudo journalctl --vacuum-time=30d`
 - Unused Flatpak runtimes: `flatpak uninstall --unused`
 - Docker: show `docker system df`. Never prune volumes
+- Apps built on Chromium: `Cache`, `Code Cache` and `GPUCache` in `~/.config/<app>`. The script refuses these, so report the size and point to the app's own option
+- Possible leftovers of removed apps in `~/.config` and `~/.local/share`: compare with the installed packages and ask
+- Old Snap versions: `snap list --all` shows them as disabled
 
 On a server, treat everything as **Ask**: other people or services may depend on it.
 
