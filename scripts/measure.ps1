@@ -6,7 +6,7 @@ Sizes are space used on disk, and hard-linked files count once, so the total can
 compared with the used space Windows reports.
 Sizes marked ">=" are incomplete because of the time limit or folders that could not be read.
 #>
-param([string]$Root, [ValidateRange(5, 600)][int]$Seconds = 300)
+param([string]$Root, [ValidateRange(5, 600)][int]$Seconds = 480)
 $ErrorActionPreference = 'Stop'
 Add-Type -TypeDefinition @'
 using System;
@@ -27,6 +27,10 @@ public static class DeviceCleanerMeasure {
     public static bool TimedOut;
     // Cache-like names, looked for only in places where apps keep their data.
     static Regex cacheName = new Regex(@"^(?!(LocalCache|npm-cache|\.cache)$)(.*cache.*|Crashpad|CrashDumps|WER|logs?|te?mp|TempState)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    // Folders that build tools recreate, looked for in projects but not inside installed tools.
+    public static ConcurrentDictionary<string, DeviceCleanerNode> Builds = new ConcurrentDictionary<string, DeviceCleanerNode>(StringComparer.OrdinalIgnoreCase);
+    static Regex buildName = new Regex(@"^(node_modules|\.venv|venv|\.next|\.nuxt|\.gradle|\.tox)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
+    static Regex projectArea = new Regex(@"^[A-Z]:\\Users\\[^\\]+\\(?!AppData\\|\.)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static Regex appArea = new Regex(@"^[A-Z]:\\(ProgramData\\|Users\\[^\\]+\\(AppData\\|\.)|Windows\\ServiceProfiles\\)", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
     static HashSet<long>[] seen;
     static DateTime end;
@@ -60,7 +64,9 @@ public static class DeviceCleanerMeasure {
     public static DeviceCleanerNode Walk(string path, int depth) { return Walk(path, depth, false); }
     static DeviceCleanerNode Walk(string path, int depth, bool inCache) {
         long size = 0; int partial = 0; long newest = 0; object gate = new object();
-        bool isCache = !inCache && cacheName.IsMatch(path.Substring(path.LastIndexOf('\\') + 1)) && appArea.IsMatch(path);
+        string leaf = path.Substring(path.LastIndexOf('\\') + 1);
+        bool isCache = !inCache && cacheName.IsMatch(leaf) && appArea.IsMatch(path);
+        bool isBuild = !inCache && buildName.IsMatch(leaf) && projectArea.IsMatch(path);
         var subs = new List<string>();
         string dir = path.EndsWith("\\") ? path : path + "\\";
         if (DateTime.UtcNow > end) { partial = 1; TimedOut = true; }
@@ -96,13 +102,14 @@ public static class DeviceCleanerMeasure {
             }
         }
         Action<string> visit = s => {
-            var n = Walk(s, depth + 1, inCache || isCache);
+            var n = Walk(s, depth + 1, inCache || isCache || isBuild);
             lock (gate) { size += n.Size; newest = Math.Max(newest, n.Newest); if (n.Partial) partial = 1; }
         };
         if (depth < 4) Parallel.ForEach(subs, new ParallelOptions { MaxDegreeOfParallelism = 4 }, visit);
         else foreach (var s in subs) visit(s);
         var node = new DeviceCleanerNode { Size = size, Partial = partial == 1, Newest = newest };
-        if (depth <= 5) Dirs[path] = node;
+        if (depth <= 5 || (depth <= 8 && size >= 100L * 1024 * 1024) || leaf == "DeliveryOptimization") Dirs[path] = node;
+        if (isBuild) Builds[path] = node;
         if (isCache) Caches[path] = node;
         return node;
     }
@@ -167,12 +174,72 @@ $users = Split-Path ([Environment]::GetFolderPath('UserProfile'))
 Largest
 
 function Show($path) { $n = $null; if ([DeviceCleanerMeasure]::Dirs.TryGetValue($path, [ref]$n)) { "$(Size $n)  $path" } }
-"`n## Windows update and system cleanup areas"
+. (Join-Path $PSScriptRoot 'cache-rules.ps1')
+$mine = [Environment]::GetFolderPath('UserProfile')
 $w = $env:SystemRoot
-foreach ($p in "$w\SoftwareDistribution\Download", "$w\WinSxS", "$w\Temp", "$w\Logs", "$w\LiveKernelReports", "$w\Minidump", "$w\Installer",
-    "$env:SystemDrive\Windows.old", "$env:SystemDrive\`$WINDOWS.~BT", "$env:SystemDrive\`$Recycle.Bin", "$env:SystemDrive\System Volume Information") { Show $p }
+$children = @{}
+foreach ($e in [DeviceCleanerMeasure]::Dirs.GetEnumerator()) {
+    if ($e.Value.Size -lt 100MB) { continue }
+    $parent = Split-Path $e.Key
+    if (-not $parent) { continue }
+    if (-not $children.ContainsKey($parent)) { $children[$parent] = New-Object Collections.ArrayList }
+    [void]$children[$parent].Add($e)
+}
+function Tag([string]$path) {
+    if (Test-KnownCache $path) { return 'SAFE' }
+    if ($path -match ('^' + [regex]::Escape($w) + '(\\|$)')) { return 'WINDOWS' }
+    if ($path -match '^[A-Z]:\\Program Files( \(x86\))?\\') { return 'APP' }
+    if ($path -match ('^' + [regex]::Escape($mine) + '\\(Documents|Pictures|Music|Videos|Desktop|OneDrive[^\\]*)(\\|$)')) { return 'PERSONAL' }
+    return 'LOOK UP'
+}
+function Tree([string]$path, [int]$levels, [int]$level) {
+    foreach ($e in ($children[$path] | Where-Object { $_ } | Sort-Object { $_.Value.Size } -Descending | Select-Object -First 15)) {
+        if ($e.Value.Size -lt 200MB) { continue }
+        '{0}{1}  {2}  [{3}]' -f ('  ' * $level), (Size $e.Value), (Split-Path $e.Key -Leaf), (Tag $e.Key)
+        if ($level -lt $levels) { Tree $e.Key $levels ($level + 1) }
+    }
+}
+"`n## Level by level (200 MB or more)"
+'SAFE: the cleaner can clear it. WINDOWS: only through Windows itself. APP: uninstall the app in Settings. PERSONAL: your files. LOOK UP: find out what it is first.'
+foreach ($r in @($mine, $w, $env:ProgramFiles, ${env:ProgramFiles(x86)}, $env:ProgramData)) {
+    $n = $null
+    if ($r -and [DeviceCleanerMeasure]::Dirs.TryGetValue($r, [ref]$n)) { "$(Size $n)  $r"; Tree $r $(if ($r -eq $mine) { 5 } else { 2 }) 1 }
+}
+
+"`n## Windows Update and system cleanup"
+$isAdmin = ([Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()).IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
+function Area($label, $path) {
+    $n = $null
+    if ([DeviceCleanerMeasure]::Dirs.TryGetValue($path, [ref]$n)) { "$(Size $n)  $label  ($path)" } elseif ($isAdmin -and -not [DeviceCleanerMeasure]::TimedOut) { "none  $label" } else { "not found, or not readable without administrator rights or more time  $label" }
+}
+Area 'Windows Update downloads' "$w\SoftwareDistribution\Download"
+Area 'Delivery Optimization (update sharing) cache' "$w\ServiceProfiles\NetworkService\AppData\Local\Microsoft\Windows\DeliveryOptimization"
+Area 'Previous Windows version' "$env:SystemDrive\Windows.old"
+Area 'Windows upgrade files' "$env:SystemDrive\`$WINDOWS.~BT"
+Area 'Installed update store, WinSxS' "$w\WinSxS"
+Area 'Installer files, needed to repair or remove apps' "$w\Installer"
+Area 'Windows temporary files' "$w\Temp"
+Area 'Windows logs' "$w\Logs"
+Area 'Hardware and driver crash reports' "$w\LiveKernelReports"
+Area 'Small crash dumps' "$w\Minidump"
 $dump = Get-Item -LiteralPath "$w\MEMORY.DMP" -ErrorAction SilentlyContinue
-if ($dump) { '{0:N2} GB  {1}' -f ($dump.Length / 1GB), $dump.FullName }
+if ($dump) { '{0:N2} GB  Full crash dump  ({1})' -f ($dump.Length / 1GB), $dump.FullName }
+Area 'Recycle Bin' "$env:SystemDrive\`$Recycle.Bin"
+Area 'Restore points' "$env:SystemDrive\System Volume Information"
+'The WinSxS size does not show how much of it can be cleaned. Only Windows can tell: see the optional check in the Windows guide.'
+
+"`n## Several versions side by side (200 MB or more together)"
+'Older versions may be removable with the tool that installed them. Check which one is in use.'
+[DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Value.Size -ge 10MB -and $_.Key -match '\\(AppData|\.[^\\]+|Program Files[^\\]*)\\' -and $_.Key -notmatch '\\(WindowsApps|User Data|Packages)\\' -and (Split-Path $_.Key -Leaf) -match '(^|[-_v])\d+([._]\d+)*' -and (Split-Path $_.Key -Leaf) -notmatch '^[0-9a-f]{12,}$' } |
+    Group-Object { (Split-Path $_.Key) + '\' + ((Split-Path $_.Key -Leaf) -replace '(^|[-_v])\d+([._]\d+)*.*$', '$1<version>') } |
+    Where-Object { $_.Count -gt 1 -and $_.Name -match '<version>$' } |
+    ForEach-Object { [pscustomobject]@{ Name = $_.Name; Sum = ($_.Group | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum; Items = ($_.Group | ForEach-Object { Split-Path $_.Key -Leaf } | Sort-Object | Select-Object -First 8) -join ', ' } } |
+    Where-Object { $_.Sum -ge 200MB } | Sort-Object Sum -Descending | Select-Object -First 15 | ForEach-Object { '{0:N2} GB  {1}: {2}' -f ($_.Sum / 1GB), $_.Name, $_.Items }
+
+"`n## Project build folders"
+$builds = @([DeviceCleanerMeasure]::Builds.GetEnumerator() | Sort-Object { $_.Value.Size } -Descending)
+'{0} folders, {1:N2} GB. Build tools can recreate them, but the project needs them to run. Ask for each project.' -f $builds.Count, (($builds | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum / 1GB)
+$builds | Where-Object { $_.Value.Size -ge 50MB } | Select-Object -First 20 | ForEach-Object { "$(Size $_.Value)  $($_.Key)" }
 
 "`n## App data by app (100 MB or more, all users and ProgramData)"
 $data = @([DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Key -match '^[A-Z]:\\(Users\\[^\\]+\\AppData\\(Local|LocalLow|Roaming)|ProgramData)\\[^\\]+$' })
@@ -181,13 +248,14 @@ $data + $packages | Where-Object { $_.Value.Size -ge 100MB } | Sort-Object { $_.
 
 "`n## Cache, temp and log folders inside apps (20 MB or more)"
 $found = @([DeviceCleanerMeasure]::Caches.GetEnumerator() | Where-Object { $_.Value.Size -ge 20MB } | Sort-Object { $_.Value.Size } -Descending)
-. (Join-Path $PSScriptRoot 'cache-rules.ps1')
 $safe = @($found | Where-Object { Test-KnownCache $_.Key }); $ask = @($found | Where-Object { -not (Test-KnownCache $_.Key) })
 function Total($list) { ($list | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum / 1GB }
-'SAFE, the cleaner accepts these: {0} folders, {1:N2} GB' -f $safe.Count, (Total $safe)
+'SAFE, the cleaner accepts these: {0} folders, {1:N2} GB. This is the complete safe total: it already includes Temp, browser, npm and pip caches.' -f $safe.Count, (Total $safe)
 $safe | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }
 'CHECK FIRST, a cache-like name does not prove these are safe: {0} folders, {1:N2} GB' -f $ask.Count, (Total $ask)
 $ask | Select-Object -First 50 | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }
+$npx = $null
+if ([DeviceCleanerMeasure]::Dirs.TryGetValue("$mine\AppData\Local\npm-cache", [ref]$npx)) { "NOT SAFE as a whole: $(Size $npx)  npm-cache. Only its _cacache folder can be cleared; _npx holds tools that may be running." }
 
 "`n## Installed apps with a recorded size"
 $keys = 'HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall', 'HKLM:\Software\WOW6432Node\Microsoft\Windows\CurrentVersion\Uninstall', 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall'

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.6
+
+- Scans go level by level through the user profile, Windows, program folders and app data, and say what can be cleared at each level
+- Windows Update files are always reported, even when empty
+- Finds old versions kept side by side and project build folders
+- Fixed: the safe total could count some folders twice or include npm tools that must be kept
+- Reports show every large folder in the user profile, and scans have more time on slower disks
+
 ## 0.1.5
 
 - Windows scans look inside app data: caches in every app, Windows Update files, crash dumps and possible leftovers of removed apps

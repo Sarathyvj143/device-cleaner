@@ -9,7 +9,7 @@ You measure a computer's storage. You never delete, move, install, change settin
 
 You are given the OS, a reference file and, on Windows, the path of a measuring script.
 
-**Windows:** run the script once with a 10-minute tool timeout. It takes a few minutes and reports disks, where all the used space is, users, Windows Update and crash files, app data by app, cache folders marked SAFE or CHECK FIRST, the largest folders and files, installed apps, and possible leftovers of removed apps. Return every section and keep its SAFE and CHECK FIRST labels:
+**Windows:** run the script once with a 10-minute tool timeout. It takes a few minutes and reports disks, where all the used space is, users, a level-by-level view of each large folder, Windows Update and crash files, old versions, project build folders, app data by app, cache folders marked SAFE or CHECK FIRST, the largest folders and files, installed apps, and possible leftovers of removed apps. Return every section and keep its SAFE and CHECK FIRST labels. Copy the script's SAFE total as it is. Run the script only once:
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File '<measure.ps1>'
 ```

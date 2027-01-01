@@ -8,7 +8,7 @@ description: Use when the user wants to free disk space, find what is filling a 
 ## Scan
 1. Detect the OS. Read only the matching file: [Windows](references/windows.md), [macOS](references/macos.md) or [Linux](references/linux.md).
 2. Send the `device-cleaner:system-scanner` agent the OS, the full path of that file, any focus the user gave and, on Windows, this script path: `${CLAUDE_PLUGIN_ROOT}/scripts/measure.ps1`. Wait for its report instead of measuring again yourself.
-3. Send `device-cleaner:safety-researcher` any large item the file does not cover, using generic names only.
+3. Send `device-cleaner:safety-researcher` any large item the file does not cover, using generic names only. Send at most five items, the largest first, in one request. List the rest as **Ask** without research.
 
 ## Report
 Start with the check that the parts add up: used space, a row for each top-level folder, measured total, difference, and percentage explained. Use the scanner's numbers as they are. If less than 95% is explained, say so first and give the likely cause. On Windows that is usually folders only an administrator can read: the user can run Claude Code as administrator for the scan if they want the full picture.
@@ -19,6 +19,12 @@ Show disks, users and profile sizes, the largest apps and folders, then three gr
 - **Never**: system files, documents, photos, credentials, app settings, other users' data
 
 Personal folders (Pictures, Music, Videos, Documents, Desktop) are always **Never**, however large. You may show their sizes and mention possible duplicates under a separate heading, **For you to review yourself**, but never offer to clear them.
+
+On Windows, the **Safe** group is exactly the script's SAFE list, and its total is the script's SAFE total. Never add anything to that total: the list already includes Temp and the npm and pip caches.
+
+Always include these two parts, in full, without waiting to be asked:
+- **Level by level:** one table each for the user profile, Windows, the program folders and shared app data. Go down to the folders that explain most of the size. Columns: folder, size, what it holds, can it be cleared, and how. Use the scanner's tags, and say what each app's data is instead of only naming the folder.
+- **Windows Update** (or the system's own updates): one row for every line the scanner returned, including the ones that are empty. Say plainly "already empty, nothing to clear" when that is so. WinSxS size alone does not mean it can be cleared: offer the optional check from the Windows guide, and do not run it during the scan.
 
 Say what each item costs to clear, such as a slower first launch. Cover app data, Windows or system update files, crash dumps and leftovers of removed apps every time, even when there is nothing to clear. List what could not be measured. If unsure, use **Ask**.
 
