@@ -11,6 +11,8 @@ description: Use when the user wants to free disk space, find what is filling a 
 3. Send `device-cleaner:safety-researcher` any large item the file does not cover, using generic names only.
 
 ## Report
+Start with the check that the parts add up: used space, a row for each top-level folder, measured total, difference, and percentage explained. Use the scanner's numbers as they are. If less than 95% is explained, say so first and give the likely cause. On Windows that is usually folders only an administrator can read: the user can run Claude Code as administrator for the scan if they want the full picture.
+
 Show disks, users and profile sizes, the largest apps and folders, then three groups with sizes:
 - **Safe**: temporary files and caches that are rebuilt automatically
 - **Ask**: Downloads, old installers, unused apps, container data, downloaded AI models

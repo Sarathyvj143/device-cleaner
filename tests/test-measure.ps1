@@ -7,11 +7,12 @@ try {
     New-Item -ItemType Directory "$box\in\a\b\c\d\e", "$box\out" | Out-Null
     [IO.File]::WriteAllBytes("$box\in\a\b\c\d\e\deep.bin", (New-Object byte[] (110MB)))
     [IO.File]::WriteAllBytes("$box\out\linked.bin", (New-Object byte[] (200MB)))
+    cmd /c mklink /H "$box\in\a\hard.bin" "$box\in\a\b\c\d\e\deep.bin" | Out-Null
     cmd /c mklink /J "$box\in\link" "$box\out" | Out-Null
     $out = (& powershell -NoProfile -ExecutionPolicy Bypass -File $script -Root "$box\in") -join "`n"
     Check 'finishes' ($LASTEXITCODE -eq 0)
-    Check 'counts deep files once and skips links' ($out -match 'Total: 0[.,]11 GB')
-    Check 'lists large files' ($out -match 'deep\.bin' -and $out -notmatch 'linked\.bin')
+    Check 'counts hard links once and skips junctions' ($out -match 'Total: 0[.,]11 GB')
+    Check 'lists large files' ($out -match '(deep|hard)\.bin' -and $out -notmatch 'linked\.bin')
 } finally {
     if (Test-Path "$box\in\link") { [IO.Directory]::Delete("$box\in\link", $false) }
     Remove-Item -LiteralPath $box -Recurse -Force -ErrorAction SilentlyContinue

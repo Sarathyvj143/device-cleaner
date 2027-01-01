@@ -23,5 +23,14 @@ Leave `npm-cache\_npx` alone: running tools may be using it.
 - Docker: show `docker system df`. Never prune volumes, because they can hold databases
 - Hibernation file: turning hibernation off frees space but also disables Fast Startup
 
+## Space that is not in normal folders
+| Item | What it is |
+|---|---|
+| `pagefile.sys`, `swapfile.sys` | memory overflow, managed by Windows |
+| `hiberfil.sys` | hibernation and Fast Startup |
+| `System Volume Information` | restore points and file history snapshots. The user can limit it in System Protection settings |
+| `Recovery` | Windows repair files |
+| NTFS file index | the list of every file on the disk. Cannot be cleared |
+
 ## Never
 `%LOCALAPPDATA%\Microsoft\Windows\INetCache` (Outlook keeps opened attachments there, sometimes the only edited copy), `C:\Windows` (including `WinSxS` and `Installer`), `Program Files`, `ProgramData`, `pagefile.sys`, registry cleaning, browser profiles outside the cache folders, `.ssh`, `.aws`, `.claude`

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.1.4
+
+- Windows scans measure the whole disk and check that the parts add up to the used space
+- Sizes are space used on disk, and hard-linked files count once
+
 ## 0.1.3
 
 - Personal folders are never offered for clearing
