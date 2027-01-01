@@ -33,7 +33,7 @@ Then run `/device-cleaner:setup`.
 
 | System | Status |
 |---|---|
-| Windows 11 | Safety script tested |
+| Windows 11 | Safety and measuring scripts tested |
 | Linux (Ubuntu) | Safety script tested |
 | macOS | Not tested yet |
 | Android | Not tested yet. Cache clearing varies by phone |
@@ -43,6 +43,7 @@ Then run `/device-cleaner:setup`.
 
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-safe-clear.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-measure.ps1
 bash tests/test-safe-clear.sh
 ```
 

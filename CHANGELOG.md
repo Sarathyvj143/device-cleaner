@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.1.1
+
+- Windows scans use a fast read-only script with a time limit
+
 ## 0.1.0
 
 First version.

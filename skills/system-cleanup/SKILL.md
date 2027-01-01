@@ -7,7 +7,7 @@ description: Use when the user wants to free disk space, find what is filling a 
 
 ## Scan
 1. Detect the OS. Read only the matching file: [Windows](references/windows.md), [macOS](references/macos.md) or [Linux](references/linux.md).
-2. Send the `device-cleaner:system-scanner` agent the full path of that file and any focus the user gave.
+2. Send the `device-cleaner:system-scanner` agent the OS, the full path of that file, any focus the user gave and, on Windows, this script path: `${CLAUDE_PLUGIN_ROOT}/scripts/measure.ps1`. Wait for its report instead of measuring again yourself.
 3. Send `device-cleaner:safety-researcher` any large item the file does not cover, using generic names only.
 
 ## Report
