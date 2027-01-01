@@ -1,0 +1,12 @@
+{
+  "name": "cleaner-plugin",
+  "description": "Claude Code plugins by Sarathyvj143",
+  "owner": { "name": "Sarathyvj143" },
+  "plugins": [
+    {
+      "name": "device-cleaner",
+      "source": "./",
+      "description": "Find what is using space on a computer or USB-connected phone, and clear only what is safe, with approval"
+    }
+  ]
+}

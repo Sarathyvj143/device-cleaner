@@ -5,7 +5,7 @@ A Claude Code plugin that finds what is using space on your computer or USB-conn
 ## Install
 
 ```
-/plugin marketplace add Sarathyvj143/cleaner-plugin
+/plugin marketplace add Sarathyvj143/device-cleaner
 /plugin install device-cleaner@cleaner-plugin
 ```
 
