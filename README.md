@@ -1,0 +1,51 @@
+# device-cleaner
+
+A Claude Code plugin that finds what is using space on your computer or USB-connected phone, explains what is safe to clear, and clears only what you approve.
+
+## Install
+
+```
+/plugin marketplace add Sarathyvj143/cleaner-plugin
+/plugin install device-cleaner@cleaner-plugin
+```
+
+Then run `/device-cleaner:setup`.
+
+## Commands
+
+| Command | What it does |
+|---|---|
+| `/device-cleaner:setup` | Checks your system and offers to install anything missing |
+| `/device-cleaner:scan` | Reports disks, users, apps, large folders and what is safe to clear. Deletes nothing |
+| `/device-cleaner:clean` | Clears the groups you approve and reports the space freed |
+| `/device-cleaner:phone` | Checks an Android phone or iPhone over USB |
+
+## Safety
+
+- On computers, cleanup goes through a small script that accepts only known cache folders and refuses every other path. It previews by default and never follows links.
+- Files in Downloads are moved to `device-cleaner-trash` in your home folder, so you can get them back.
+- A few tools, such as npm and Homebrew, are cleared with their own cleanup commands.
+- Claude is instructed to use the script, but the script cannot stop Claude from running other commands. Keep Claude Code's permission prompts on, and read each command before you approve it.
+- Phone files do not go through the script. They are copied to your computer before deletion.
+- Web lookups use generic app and folder names only.
+
+## Status
+
+| System | Status |
+|---|---|
+| Windows 11 | Safety script tested |
+| Linux (Ubuntu) | Safety script tested |
+| macOS | Not tested yet |
+| Android | Not tested yet. Cache clearing varies by phone |
+| iPhone | Not tested yet. Reports storage and guides you; cannot clear app caches |
+
+## Tests
+
+```
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-safe-clear.ps1
+bash tests/test-safe-clear.sh
+```
+
+## License
+
+MIT
