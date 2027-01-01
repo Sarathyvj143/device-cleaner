@@ -228,6 +228,9 @@ Area 'Recycle Bin' "$env:SystemDrive\`$Recycle.Bin"
 Area 'Restore points' "$env:SystemDrive\System Volume Information"
 'The WinSxS size does not show how much of it can be cleaned. Only Windows can tell: see the optional check in the Windows guide.'
 
+"`n## Cleanup commands this system supports (none were run)"
+& (Join-Path $PSScriptRoot 'system-commands.ps1') -Mode List
+
 "`n## Several versions side by side (200 MB or more together)"
 'Older versions may be removable with the tool that installed them. Check which one is in use.'
 [DeviceCleanerMeasure]::Dirs.GetEnumerator() | Where-Object { $_.Value.Size -ge 10MB -and $_.Key -match '\\(AppData|\.[^\\]+|Program Files[^\\]*)\\' -and $_.Key -notmatch '\\(WindowsApps|User Data|Packages)\\' -and (Split-Path $_.Key -Leaf) -match '(^|[-_v])\d+([._]\d+)*' -and (Split-Path $_.Key -Leaf) -notmatch '^[0-9a-f]{12,}$' } |
@@ -249,8 +252,15 @@ $data + $packages | Where-Object { $_.Value.Size -ge 100MB } | Sort-Object { $_.
 "`n## Cache, temp and log folders inside apps (20 MB or more)"
 $found = @([DeviceCleanerMeasure]::Caches.GetEnumerator() | Where-Object { $_.Value.Size -ge 20MB } | Sort-Object { $_.Value.Size } -Descending)
 $safe = @($found | Where-Object { Test-KnownCache $_.Key }); $ask = @($found | Where-Object { -not (Test-KnownCache $_.Key) })
+# The cleaner keeps Claude Code's session files, so do not count them as clearable.
+$session = $null
+if ([DeviceCleanerMeasure]::Dirs.TryGetValue("$mine\AppData\Local\Temp\claude", [ref]$session)) {
+    $safe = @($safe | ForEach-Object {
+        if ($_.Key -eq "$mine\AppData\Local\Temp") { [pscustomobject]@{ Key = $_.Key; Value = [pscustomobject]@{ Size = [Math]::Max([long]0, $_.Value.Size - $session.Size); Partial = $_.Value.Partial } } } else { $_ }
+    })
+}
 function Total($list) { ($list | ForEach-Object { $_.Value.Size } | Measure-Object -Sum).Sum / 1GB }
-'SAFE, the cleaner accepts these: {0} folders, {1:N2} GB. This is the complete safe total: it already includes Temp, browser, npm and pip caches.' -f $safe.Count, (Total $safe)
+'SAFE, the cleaner accepts these: {0} folders, {1:N2} GB. This is the complete safe total: it already includes Temp, browser, npm and pip caches. Files in Temp newer than 24 hours and caches of open apps will stay, so the real gain can be lower.' -f $safe.Count, (Total $safe)
 $safe | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }
 'CHECK FIRST, a cache-like name does not prove these are safe: {0} folders, {1:N2} GB' -f $ask.Count, (Total $ask)
 $ask | Select-Object -First 50 | ForEach-Object { "  $(Size $_.Value)  $($_.Key)" }

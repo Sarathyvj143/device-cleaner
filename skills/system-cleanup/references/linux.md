@@ -12,15 +12,16 @@
 ## Ask
 - Downloads
 - Downloaded AI models such as `~/.cache/huggingface` and `~/.cache/torch`: large to download again
-- Package caches, which need administrator rights, so the user runs them: `sudo apt clean`, `sudo dnf clean packages`, `sudo paccache -r`
-- System logs: show `journalctl --disk-usage`. The user can run `sudo journalctl --vacuum-time=30d`
-- Unused Flatpak runtimes: `flatpak uninstall --unused`
+- Package caches, system logs and unused Flatpak runtimes: see the built-in commands below. Show `journalctl --disk-usage` for logs
 - Docker: show `docker system df`. Never prune volumes
 - Apps built on Chromium: `Cache`, `Code Cache` and `GPUCache` in `~/.config/<app>`. The script refuses these, so report the size and point to the app's own option
 - Possible leftovers of removed apps in `~/.config` and `~/.local/share`: compare with the installed packages and ask
 - Old Snap versions: `snap list --all` shows them as disabled
 
 On a server, treat everything as **Ask**: other people or services may depend on it.
+
+## Built-in cleanup commands
+`system-commands.sh list` shows what this computer supports: `apt` (Ubuntu, Debian), `dnf` (Fedora, Red Hat), `pacman` (Arch), `logs` (systemd), `flatpak` and `homebrew`. Those that need root are refused for a normal user, and the script prints the `sudo` command for the user to run.
 
 ## Never
 `/boot`, `/etc`, `/usr`, `/var/lib`, old kernels by hand, `~/.config`, `~/.local/share`, `~/.cache/pypoetry/virtualenvs`, `.ssh`, `.gnupg`, `.aws`, `.claude`

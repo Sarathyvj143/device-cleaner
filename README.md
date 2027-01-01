@@ -25,7 +25,8 @@ Then run `/device-cleaner:setup`. It asks whether you want to clean this compute
 - On computers, cleanup goes through a small script that accepts only known cache folders and refuses every other path. It previews by default and never follows links.
 - The scan and the cleaner use the same rules on Windows, so a folder is marked safe only if the cleaner would accept it.
 - Files in Downloads, and leftovers of removed apps, are moved to `device-cleaner-trash` in your home folder, so you can get them back.
-- A few tools, such as npm and Homebrew, are cleared with their own cleanup commands.
+- Built-in system commands, such as Windows' own removal of old updates, run through a second script with a fixed list. Each needs its own approval, and the script never asks for administrator rights.
+- A few tools, such as npm, are cleared with their own cleanup commands.
 - Claude is instructed to use the script, but the script cannot stop Claude from running other commands. Keep Claude Code's permission prompts on, and read each command before you approve it.
 - Phone files do not go through the script. They are copied to your computer before deletion.
 - Web lookups use generic app and folder names only.
@@ -45,7 +46,9 @@ Then run `/device-cleaner:setup`. It asks whether you want to clean this compute
 ```
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-safe-clear.ps1
 powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-measure.ps1
+powershell -NoProfile -ExecutionPolicy Bypass -File tests/test-system-commands.ps1
 bash tests/test-safe-clear.sh
+bash tests/test-system-commands.sh
 ```
 
 ## License

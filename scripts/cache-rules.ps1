@@ -6,6 +6,8 @@ $cacheFixed = '^(' + ((@('Temp', 'CrashDumps', 'D3DSCache', 'Microsoft\Windows\W
 $cacheBrowser = '^((' + [regex]::Escape($cacheLocal) + '|' + [regex]::Escape($cacheRoaming) + ')\\.+?)\\(Cache|Code Cache|GPUCache|DawnCache|DawnGraphiteCache|DawnWebGPUCache|CachedData|CachedExtensionVSIXs|Crashpad)(\\|$)'
 
 function Test-KnownCache([string]$Full) {
+    # Claude Code keeps live session files here.
+    if ("$Full\".StartsWith("$cacheLocal\Temp\claude\", [StringComparison]::OrdinalIgnoreCase)) { return $false }
     if ($Full -match $cacheFixed) { return $true }
     # Browsers and apps built on Chromium (VS Code, Postman, Teams and others) share one layout.
     # Accept a cache only when the folder around it really is such a profile.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.7
+
+- Scans find which built-in cleanup commands your system supports, and the report suggests which are worth running
+- Approved commands run through a small script with a fixed list: old Windows updates, update sharing cache, hibernation, Windows compression and the Recycle Bin on Windows; Homebrew, apt, dnf, pacman, system logs, Flatpak and Xcode simulators on macOS and Linux
+- Fixed: the safe total counted Claude Code's own session files, which the cleaner keeps
+
 ## 0.1.6
 
 - Scans go level by level through the user profile, Windows, program folders and app data, and say what can be cleared at each level

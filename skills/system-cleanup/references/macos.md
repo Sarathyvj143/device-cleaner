@@ -23,5 +23,8 @@ Some folders need Full Disk Access to measure. Report them as not measured; do n
 - Possible leftovers of removed apps in `~/Library/Application Support`: compare with `/Applications` and ask. The user removes them in Finder
 - macOS updates: installers named `Install macOS*.app` in `/Applications`
 
+## Built-in cleanup commands
+`system-commands.sh list` shows what this Mac supports: `homebrew` and `simulators`. macOS has no command like Windows Disk Cleanup. Point the user to System Settings > General > Storage.
+
 ## Never
 `/System`, `/Library`, `/usr`, `/private/var/db`, `~/Library/Application Support`, `~/Library/Containers`, `~/Library/Keychains`, `~/Library/Mail`, `~/Library/Caches/pypoetry/virtualenvs`, photo libraries, `.ssh`, `.aws`, `.claude`
